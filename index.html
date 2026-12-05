@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Snake Reward Game</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 10px 12px 14px;
+    }
+
+    /* Top HUD */
+    .hud {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: #1e293b;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+    }
+
+    .hud-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #94a3b8;
+    }
+
+    .hud-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: #38bdf8;
+      margin-top: 2px;
+    }
+
+    .hud-value.reward {
+      color: #fbbf24;
+    }
+
+    .hud-value.best {
+      color: #4ade80;
+    }
+
+    /* Reward Progress Bar */
+    .reward-bar-wrap {
+      width: 100%;
+      margin-top: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      height: 8px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+
+    .reward-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      transition: width 0.25s ease;
+    }
+
+    /* Canvas Wrapper */
+    .board-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      margin: 8px 0;
+    }
+
+    canvas {
+      background-color: #020617;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Overlay for Start / Game Over / Reward Popup */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.88);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 24px;
+      margin-bottom: 8px;
+      color: #f8fafc;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+
+    .reward-badge {
+      background: rgba(251, 191, 36, 0.15);
+      border: 1px solid #fbbf24;
+      color: #fbbf24;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .btn-primary {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      padding: 12px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(34, 197, 94, 0.35);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+
+    /* Toast Notification for Unlocked Rewards */
+    .toast {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #fbbf24;
+      color: #451a03;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 5;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    /* On-Screen D-Pad Controls */
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 64px);
+      grid-template-rows: repeat(2, 56px);
+      gap: 8px;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .ctrl-btn {
+      width: 64px;
+      height: 56px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 12px;
+      color: #f8fafc;
+      font-size: 22px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #0f172a;
+    }
+
+    .ctrl-btn:active {
+      background: #334155;
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+
+    .up { grid-column: 2; grid-row: 1; }
+    .left { grid-column: 1; grid-row: 2; }
+    .down { grid-column: 2; grid-row: 2; }
+    .right { grid-column: 3; grid-row: 2; }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Score & Reward Header -->
+    <div style="width: 100%;">
+      <div class="hud">
+        <div class="hud-box">
+          <span class="hud-label">Score</span>
+          <span class="hud-value" id="scoreEl">0</span>
+        </div>
+        <div class="hud-box">
+          <span class="hud-label">Reward Rank</span>
+          <span class="hud-value reward" id="rewardEl">Beginner</span>
+        </div>
+        <div class="hud-box">
+          <span class="hud-label">Best</span>
+          <span class="hud-value best" id="bestEl">0</span>
+        </div>
+      </div>
+      <div class="reward-bar-wrap" title="Next Reward Progress">
+        <div class="reward-bar-fill" id="rewardBar"></div>
+      </div>
+    </div>
+
+    <!-- Game Board -->
+    <div class="board-wrapper" id="boardWrapper">
+      <div class="toast" id="toastEl">Reward Unlocked!</div>
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Start / Game Over Overlay -->
+      <div class="overlay" id="overlay">
+        <h1 id="overlayTitle">SNAKE REWARDS</h1>
+        <p id="overlayDesc">Collect apples and golden bonus stars to unlock higher reward ranks!</p>
+        <div class="reward-badge" id="overlayReward">Current Rank: Beginner</div>
+        <button class="btn-primary" id="startBtn">PLAY GAME</button>
+      </div>
+    </div>
+
+    <!-- Touch & Click Directional Controls -->
+    <div class="controls">
+      <button class="ctrl-btn up" data-dir="UP" aria-label="Up">▲</button>
+      <button class="ctrl-btn left" data-dir="LEFT" aria-label="Left">◀</button>
+      <button class="ctrl-btn down" data-dir="DOWN" aria-label="Down">▼</button>
+      <button class="ctrl-btn right" data-dir="RIGHT" aria-label="Right">▶</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const boardWrapper = document.getElementById("boardWrapper");
+
+    const scoreEl = document.getElementById("scoreEl");
+    const rewardEl = document.getElementById("rewardEl");
+    const bestEl = document.getElementById("bestEl");
+    const rewardBar = document.getElementById("rewardBar");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayDesc = document.getElementById("overlayDesc");
+    const overlayReward = document.getElementById("overlayReward");
+    const startBtn = document.getElementById("startBtn");
+    const toastEl = document.getElementById("toastEl");
+
+    // Reward Tiers
+    const REWARDS = [
+      { minScore: 0, title: "Beginner", color: "#94a3b8" },
+      { minScore: 50, title: "Bronze Medal", color: "#d97706" },
+      { minScore: 120, title: "Silver Trophy", color: "#e2e8f0" },
+      { minScore: 220, title: "Gold Crown", color: "#fbbf24" },
+      { minScore: 350, title: "Diamond Master", color: "#38bdf8" },
+      { minScore: 500, title: "Grand Legend", color: "#a855f7" }
+    ];
+
+    const GRID_COUNT = 20;
+    let tileSize = 16;
+
+    let snake = [];
+    let direction = { x: 1, y: 0 };
+    let nextDirection = { x: 1, y: 0 };
+    let food = { x: 10, y: 10 };
+    let bonus = null;
+    let bonusTimer = null;
+
+    let score = 0;
+    let bestScore = parseInt(localStorage.getItem("snakeBestScore") || "0", 10);
+    let currentRewardIndex = 0;
+    let gameLoop = null;
+    let gameSpeed = 135;
+    let isRunning = false;
+
+    bestEl.textContent = bestScore;
+
+    // Fit canvas cleanly into available mobile screen space
+    function resizeCanvas() {
+      const rect = boardWrapper.getBoundingClientRect();
+      const availableSize = Math.floor(Math.min(rect.width, rect.height));
+      tileSize = Math.max(10, Math.floor(availableSize / GRID_COUNT));
+      canvas.width = tileSize * GRID_COUNT;
+      canvas.height = tileSize * GRID_COUNT;
+      if (!isRunning) draw();
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.add("show");
+      setTimeout(() => toastEl.classList.remove("show"), 2000);
+    }
+
+    function updateHUD() {
+      scoreEl.textContent = score;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestEl.textContent = bestScore;
+        localStorage.setItem("snakeBestScore", bestScore);
+      }
+
+      // Check reward tier
+      let newIndex = 0;
+      for (let i = REWARDS.length - 1; i >= 0; i--) {
+        if (score >= REWARDS[i].minScore) {
+          newIndex = i;
+          break;
+        }
+      }
+
+      if (newIndex > currentRewardIndex) {
+        currentRewardIndex = newIndex;
+        showToast("Unlocked: " + REWARDS[currentRewardIndex].title + "!");
+      }
+
+      const activeReward = REWARDS[currentRewardIndex];
+      rewardEl.textContent = activeReward.title;
+      rewardEl.style.color = activeReward.color;
+
+      // Update progress bar to next reward
+      const nextReward = REWARDS[currentRewardIndex + 1];
+      if (nextReward) {
+        const range = nextReward.minScore - activeReward.minScore;
+        const progress = ((score - activeReward.minScore) / range) * 100;
+        rewardBar.style.width = Math.min(100, Math.max(0, progress)) + "%";
+      } else {
+        rewardBar.style.width = "100%";
+      }
+    }
+
+    function randomEmptyCell() {
+      let cell;
+      while (true) {
+        cell = {
+          x: Math.floor(Math.random() * GRID_COUNT),
+          y: Math.floor(Math.random() * GRID_COUNT)
+        };
+        const onSnake = snake.some(seg => seg.x === cell.x && seg.y === cell.y);
+        const onFood = food && food.x === cell.x && food.y === cell.y;
+        const onBonus = bonus && bonus.x === cell.x && bonus.y === cell.y;
+        if (!onSnake && !onFood && !onBonus) return cell;
+      }
+    }
+
+    function spawnBonus() {
+      if (bonus) return;
+      bonus = randomEmptyCell();
+      clearTimeout(bonusTimer);
+      bonusTimer = setTimeout(() => {
+        bonus = null;
+      }, 6500);
+    }
+
+    function initGame() {
+      snake = [
+        { x: 6, y: 10 },
+        { x: 5, y: 10 },
+        { x: 4, y: 10 }
+      ];
+      direction = { x: 1, y: 0 };
+      nextDirection = { x: 1, y: 0 };
+      score = 0;
+      currentRewardIndex = 0;
+      gameSpeed = 135;
+      bonus = null;
+      clearTimeout(bonusTimer);
+
+      food = randomEmptyCell();
+      updateHUD();
+      overlay.classList.add("hidden");
+      isRunning = true;
+
+      clearInterval(gameLoop);
+      gameLoop = setInterval(tick, gameSpeed);
+    }
+
+    function setDirection(dir) {
+      if (!isRunning) return;
+      if (dir === "UP" && direction.y !== 1) nextDirection = { x: 0, y: -1 };
+      if (dir === "DOWN" && direction.y !== -1) nextDirection = { x: 0, y: 1 };
+      if (dir === "LEFT" && direction.x !== 1) nextDirection = { x: -1, y: 0 };
+      if (dir === "RIGHT" && direction.x !== -1) nextDirection = { x: 1, y: 0 };
+    }
+
+    function tick() {
+      direction = nextDirection;
+      const head = {
+        x: snake[0].x + direction.x,
+        y: snake[0].y + direction.y
+      };
+
+      // Wall collision
+      if (head.x < 0 || head.x >= GRID_COUNT || head.y < 0 || head.y >= GRID_COUNT) {
+        return gameOver();
+      }
+
+      // Self collision
+      if (snake.some(seg => seg.x === head.x && seg.y === head.y)) {
+        return gameOver();
+      }
+
+      snake.unshift(head);
+
+      // Eat regular apple
+      if (head.x === food.x && head.y === food.y) {
+        score += 10;
+        food = randomEmptyCell();
+        if (score % 30 === 0) spawnBonus();
+
+        // Slight speed increase
+        if (gameSpeed > 75) {
+          gameSpeed -= 2;
+          clearInterval(gameLoop);
+          gameLoop = setInterval(tick, gameSpeed);
+        }
+        updateHUD();
+      } else if (bonus && head.x === bonus.x && head.y === bonus.y) {
+        // Eat golden bonus star
+        score += 30;
+        bonus = null;
+        clearTimeout(bonusTimer);
+        showToast("+30 Bonus Points!");
+        updateHUD();
+      } else {
+        snake.pop();
+      }
+
+      draw();
+    }
+
+    function draw() {
+      // Clear background
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle grid lines
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < GRID_COUNT; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * tileSize, 0);
+        ctx.lineTo(i * tileSize, canvas.height);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, i * tileSize);
+        ctx.lineTo(canvas.width, i * tileSize);
+        ctx.stroke();
+      }
+
+      // Draw Apple (+10)
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(
+        food.x * tileSize + tileSize / 2,
+        food.y * tileSize + tileSize / 2,
+        tileSize * 0.4,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      // Draw Golden Bonus (+30)
+      if (bonus) {
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(
+          bonus.x * tileSize + tileSize / 2,
+          bonus.y * tileSize + tileSize / 2,
+          tileSize * 0.44,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+
+      // Draw Snake
+      snake.forEach((seg, index) => {
+        ctx.fillStyle = index === 0 ? "#4ade80" : "#22c55e";
+        ctx.beginPath();
+        ctx.roundRect(
+          seg.x * tileSize + 1,
+          seg.y * tileSize + 1,
+          tileSize - 2,
+          tileSize - 2,
+          4
+        );
+        ctx.fill();
+      });
+    }
+
+    function gameOver() {
+      isRunning = false;
+      clearInterval(gameLoop);
+      clearTimeout(bonusTimer);
+
+      const finalRank = REWARDS[currentRewardIndex].title;
+      overlayTitle.textContent = "GAME OVER";
+      overlayDesc.textContent = `Final Score: ${score} pts`;
+      overlayReward.textContent = `Reward Earned: ${finalRank}`;
+      startBtn.textContent = "PLAY AGAIN";
+      overlay.classList.remove("hidden");
+    }
+
+    // Button Controls (Touch & Mouse)
+    document.querySelectorAll(".ctrl-btn").forEach(btn => {
+      const handler = (e) => {
+        e.preventDefault();
+        setDirection(btn.dataset.dir);
+      };
+      btn.addEventListener("touchstart", handler, { passive: false });
+      btn.addEventListener("mousedown", handler);
+    });
+
+    // Keyboard Support (Arrow keys & WASD)
+    window.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (key === "arrowup" || key === "w") setDirection("UP");
+      if (key === "arrowdown" || key === "s") setDirection("DOWN");
+      if (key === "arrowleft" || key === "a") setDirection("LEFT");
+      if (key === "arrowright" || key === "d") setDirection("RIGHT");
+    });
+
+    startBtn.addEventListener("click", initGame);
+  </script>
+</body>
+  </html>
